@@ -15,7 +15,7 @@ const save=()=>{try{localStorage.setItem('truck2',JSON.stringify(S))}catch(e){}}
 const CARGO=['خضار 🥬','أسمنت 🧱','طوب','أثاث 🛋','فاكهة 🍊','حديد','بنزين ⛽','دقيق 🌾','سيراميك','أجهزة كهربا 📺'];
 const TCOL=['#c0392b','#1f6fb5','#e8a600','#2e8b57','#6c3fb5','#e8e8e8'];
 const R=(a,b)=>Math.floor(a+Math.random()*(b-a));
-const PERM=0.005,FUELCOST=2;
+const PERM=0.005,FUELCOST=3;
 let job=null,started=false,Z0=0,tleft=0,paused=true,noFuel=false;
 
 let Z=0,X=0,V=0,steer=0,yaw=0,shake=0,cool=0,view=0,last=performance.now(),acc=0,fpsT=0,fpsN=0,lowq=false,nmir=true;
@@ -128,6 +128,8 @@ for(let i=0;i<NCH;i++){
  }
  scene.add(g);chunks.push(c);
 }
+const STS=1800,ST0=900;
+const stzOf=k=>k*STS+ST0;
 /* city / theme tables */
 const CITY=[
  {n:'القاهرة',la:30.04,lo:31.24,th:'cairo'},{n:'الإسكندرية',la:31.20,lo:29.92,th:'alex'},{n:'بورسعيد',la:31.26,lo:32.30,th:'coast'},
@@ -158,6 +160,7 @@ function setupChunk(c,n){c.n=n;const r=rnd(n+7);const zc=n*L+L/2;c.g.position.z=
   b.m.visible=on;if(!on)continue;b.m.geometry=bgeo(wn,dn,fl);b.m.material=BARR[tp];b.m.position.set(x,0,zz);b.m.rotation.y=0}
  for(const h of c.hills){const s=22+r()*45;const wsd=ru.water&&h.sx===ru.ws;h.m.scale.set(s*1.6,s*.5,s);h.m.position.set(h.sx*(120+r()*160),s*.1,(r()-.5)*L);h.m.visible=!z.c&&!wsd&&r()<ru.hill}
  for(const m of c.mins){const on=z.c&&r()<cfg.mina;m.m.visible=on;const s=.9+r()*.6;m.m.scale.set(s,s,s);m.m.position.set(m.sx*(RW/2+20+r()*20),0,(r()-.5)*L)}
+ if(nearStation(zc)){c.palms.forEach(p=>{if(p.sx===1)p.m.visible=false});c.blds.forEach(b=>{if(b.sx===1&&b.k<3)b.m.visible=false});c.mins.forEach(m=>{if(m.sx===1)m.m.visible=false})}
 }
 function setupAll(){const cn=Math.floor(Z/L);chunks.forEach((c,i)=>setupChunk(c,cn-1+i))}
 chunks.forEach((c,i)=>setupChunk(c,i-1));
@@ -186,6 +189,42 @@ function clearLM(){while(lmGroups.length){scene.remove(lmGroups.pop())}}
 function addLM(th,dz){const gs=[];if(th==='cairo'){gs.push(lmPyramids(),lmTower())}else if(th==='alex')gs.push(lmLighthouse());else if(th==='luxor'){gs.push(lmLuxor(),lmFelucca(1))}else if(th==='aswan'){gs.push(lmFelucca(-1))}
  for(const g of gs){g.position.z=-dz;scene.add(g);lmGroups.push(g)}}
 
+
+/* ---------- gas stations ---------- */
+const stPrice=k=>+(1.9+((k*37)%7)*0.1).toFixed(1);
+function nearStation(zc){const k=Math.round((zc-ST0)/STS);return k>=0&&Math.abs(zc-stzOf(k))<L}
+const stRed=new THREE.MeshStandardMaterial({color:0xd32f2f,roughness:.45,metalness:.3});
+const stWhite=new THREE.MeshStandardMaterial({color:0xf3f3f3,roughness:.6});
+const stDark=new THREE.MeshStandardMaterial({color:0x1d1f23,roughness:.5,metalness:.4});
+const stGlow=new THREE.MeshStandardMaterial({color:0xfff4cf,emissive:0xfff0b0,emissiveIntensity:1.3});
+const apTex=tex(128,512,(g,w,h)=>{noise(g,w,h,'#6d6c70',40,2500);g.fillStyle='#e8c11a';g.fillRect(0,0,6,h);g.fillRect(w-6,0,6,h);g.fillStyle='rgba(255,255,255,.55)';for(let y=20;y<h;y+=64)g.fillRect(w/2-2,y,4,28)});
+const station=new THREE.Group();scene.add(station);
+function sbox(w,h,d,m,x,y,z,cast){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=!!cast;b.receiveShadow=true;station.add(b);return b}
+const apron=new THREE.Mesh(new THREE.PlaneGeometry(7.4,46),new THREE.MeshStandardMaterial({map:apTex,roughness:.95}));apron.rotation.x=-Math.PI/2;apron.position.set(10.6,.03,0);apron.receiveShadow=true;station.add(apron);
+sbox(1.6,.22,9,stWhite,12.5,.11,0);
+for(const pz of [-2.5,2.5]){sbox(.7,1.8,.6,stRed,12.5,1.1,pz,true);sbox(.5,.4,.62,stDark,12.5,1.5,pz);sbox(.2,.5,.2,stDark,12.15,1.0,pz)}
+sbox(7.5,.5,10,stWhite,12.5,6.0,0,true);sbox(7.6,.55,10.1,stRed,12.5,6.45,0,true);sbox(7,.08,9.5,stGlow,12.5,5.7,0);
+for(const px of [11.2,13.8])for(const pz of [-4,4])sbox(.4,5.8,.4,stWhite,px,2.9,pz,true);
+// shop
+const shopFront=tex(256,128,(g,w,h)=>{g.fillStyle='#223';g.fillRect(0,0,w,h);const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#bfe3f2');gr.addColorStop(1,'#6a9bb8');g.fillStyle=gr;g.fillRect(8,30,w-16,70);g.fillStyle='#d32f2f';g.fillRect(0,0,w,26);g.fillStyle='#fff';g.font='bold 20px sans-serif';g.textAlign='center';g.fillText('Jana Market  ☕',w/2,20)});
+const shopM=new THREE.MeshStandardMaterial({map:shopFront,roughness:.4});
+const shop=new THREE.Mesh(new THREE.BoxGeometry(8,4.6,16),[stWhite,shopM,stWhite,stWhite,stWhite,stWhite]);shop.position.set(20,2.3,0);shop.castShadow=true;shop.receiveShadow=true;station.add(shop);
+// pylon price sign
+const pyM=[stWhite,stWhite,stWhite,stWhite,null,null];
+const pyTex=tex(256,256,(g,w,h)=>{g.fillStyle='#d32f2f';g.fillRect(0,0,w,h)});
+const pyMat=new THREE.MeshBasicMaterial({map:pyTex});pyM[4]=pyMat;pyM[5]=pyMat;
+function drawPy(price){const g=pyTex.image.getContext('2d');g.fillStyle='#d32f2f';g.fillRect(0,0,256,256);g.fillStyle='#ffd23f';g.fillRect(0,0,256,92);g.fillStyle='#111';g.font='bold 62px sans-serif';g.textAlign='center';g.fillText('⛽ جانا',128,70);g.fillStyle='#fff';g.font='bold 40px sans-serif';g.fillText('بنزين',128,140);g.font='bold 64px sans-serif';g.fillText(price+' ج',128,214);g.font='20px sans-serif';g.fillText('للـ 1%',128,244);pyTex.needsUpdate=true}
+sbox(.4,12,.4,stDark,15.5,6,-26,true);
+const pySign=new THREE.Mesh(new THREE.BoxGeometry(3.4,3.4,.3),pyM);pySign.position.set(15.5,12.8,-26);station.add(pySign);
+for(const pz of [-20,20])sbox(.2,7,.2,stDark,7.3,3.5,pz).castShadow=false;
+for(const pz of [-20,20])sbox(.9,.15,.4,stGlow,7.3,7,pz);
+// hose
+const hose=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,6),stDark);hose.visible=false;scene.add(hose);
+// approach signs
+const signs=[1000,500,200].map(d=>{const t=tex(256,128,(g,w,h)=>{g.fillStyle='#1a4fa0';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);g.fillStyle='#fff';g.font='bold 34px sans-serif';g.textAlign='center';g.fillText('⛽ محطة وقود',w/2,56);g.font='bold 44px sans-serif';g.fillText(d+' م',w/2,106)});
+ const m=new THREE.Group();const board=new THREE.Mesh(new THREE.PlaneGeometry(4.4,2.2),new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide}));board.position.y=4.4;const p1=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,3.4,6),mPole);p1.position.set(-1.6,1.7,0);const p2=p1.clone();p2.position.x=1.6;m.add(board,p1,p2);scene.add(m);return{m,d}});
+let stK=-1,fueling=false,lastSt=-1,camSide=1,payAcc=0;
+function placeStation(){const z=stzOf(stK);station.position.z=-z;pySign.position.z=-26;drawPy(stPrice(stK).toFixed(1));signs.forEach(s=>{s.m.position.set(8.2,0,-(z-s.d))})}
 
 /* ---------- truck ---------- */
 const truck=new THREE.Group();scene.add(truck);
@@ -276,14 +315,16 @@ function mirrorView(cm,sx,vx,vy,vw,vh){
  ren.setViewport(vx,vy,vw,vh);ren.setScissor(vx,vy,vw,vh);ren.setScissorTest(true);ren.clear();ren.render(scene,cm);ren.setScissorTest(false)}
 
 function update(dt){
+ const nk=Math.max(0,Math.ceil((Z-ST0-60)/STS));if(nk!==stK){stK=nk;placeStation()}
+ const onAp=Math.abs(Z-stzOf(stK))<23;
  const sFuel=S.fuel>0?1:0;
  // speed
  if(k.gas&&S.fuel>0)V+=9*(1-V/42)*dt;else V-=1.3*dt;
  if(k.brake)V-=17*dt;
- const off=Math.abs(X)>RW/2+.3;if(off){V-=10*dt;if(V>16)V-=(V-16)*dt*2}
+ const off=Math.abs(X)>RW/2+.3&&!(onAp&&X>0);if(off){V-=10*dt;if(V>16)V-=(V-16)*dt*2}
  V=Math.max(0,Math.min(40,V));
  const st=(k.r?1:0)-(k.l?1:0);steer+=(st-steer)*Math.min(1,dt*7);
- X+=steer*dt*(2.2+V*.2);X=Math.max(-RW/2-4,Math.min(RW/2+4,X));
+ X+=steer*dt*(2.2+V*.2);X=Math.max(-RW/2-4,Math.min(onAp?10.6:RW/2+4,X));if(fueling)V=0;
  yaw+=(-steer*.06-yaw)*Math.min(1,dt*5);
  Z+=V*dt;
  if(S.fuel>0)S.fuel=Math.max(0,S.fuel-V*dt*PERM);
@@ -316,7 +357,7 @@ function camUpdate(dt){
  const shk=shake>0?(Math.random()-.5)*.35*shake:0;
  const fov=62+V*.35;if(Math.abs(cam.fov-fov)>.2){cam.fov=fov;cam.updateProjectionMatrix()}
  if(view===0){
-  cam.position.set(tx+6.5+shk,7+shk,tz+23);cam.lookAt(tx-.5,2.4,tz-10);
+  camSide+=((Math.abs(Z-stzOf(stK))<45?-1:1)-camSide)*Math.min(1,dt*2);cam.position.set(tx+6.5*camSide+shk,7+shk,tz+23);cam.lookAt(tx-.5,2.4,tz-10);
  }else{
   cam.position.set(tx-.62+shk,3.3+shk*.5,tz-1.35);cam.lookAt(tx-.5+steer*0.5,3.1,tz-40);
  }
@@ -372,12 +413,36 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;toastT=3}
 function hud(dt){
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0}
  hudT+=dt;if(hudT<.12)return;hudT=0;
- let t=Math.round(V*3.6)+' كم/س\n⛽ '+Math.round(S.fuel)+'%  💰 '+S.money+'  😴 '+Math.round(S.tired)+'%';
+ let t=Math.round(V*3.6)+' كم/س\n⛽ '+Math.round(S.fuel)+'%  💰 '+Math.round(S.money)+'  😴 '+Math.round(S.tired)+'%';
  if(job){const jd=Z-Z0;t+='\n📦 '+job.cargo+' → '+job.to+'\n📍 '+Math.max(0,Math.round(job.d-jd))+' م  ⏱ '+Math.max(0,Math.round(tleft))+' ث'}
+ const sd=stzOf(stK)-Z;if(sd>-30&&sd<1500)t+='\n⛽ محطة بعد '+Math.max(0,Math.round(sd))+' م';
  $('h').textContent=t;
 }
+function stationLogic(dt){
+ const sz=stzOf(stK),pz=Z+.3;
+ const near=Math.abs(Z-sz)<23&&X>7.6&&V<1.3&&Math.min(Math.abs(pz-(sz-2.5)),Math.abs(pz-(sz+2.5)))<3.4;
+ const price=stPrice(stK);
+ const sd=sz-Z;if(sd<400&&sd>0&&lastSt!==stK){lastSt=stK;toast('⛽ محطة وقود على يمينك')}
+ if(fueling){
+  if(!near){fueling=false}
+  else{const d=Math.min(12*dt,100-S.fuel,S.money/price);S.fuel+=d;S.money-=d*price;payAcc+=d*price;
+   if(d<=0.0001||S.fuel>=99.99){fueling=false;S.money=Math.round(S.money);toast('✅ تمت التعبئة · دفعت '+Math.round(payAcc)+' جنيه')}}
+  if(!fueling){S.money=Math.round(S.money);save();payAcc=0}
+ }
+ hose.visible=fueling;
+ if(fueling){const a=new THREE.Vector3(12.2,1.0,-(sz+(Math.abs(pz-(sz-2.5))<Math.abs(pz-(sz+2.5))?-2.5:2.5)));const b=new THREE.Vector3(X+1.5,.9,-pz);const dv=b.clone().sub(a),len=dv.length();hose.position.copy(a).addScaledVector(dv,.5);hose.scale.set(1,len,1);hose.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize())}
+ const p=$('stp');
+ if(near&&!paused){p.style.display='flex';
+  const html=fueling?'<button data-a="stop">⏹ كفاية · ⛽ '+Math.round(S.fuel)+'% · 💰 '+Math.round(S.money)+'</button>':'<button data-a="fuel">⛽ عبّي ('+price.toFixed(1)+' ج/%)</button><button data-a="cof">☕ قهوة (40)</button>';
+  if(p.dataset.h!==html){p.dataset.h=html;p.innerHTML=html}
+ }else{p.style.display='none';p.dataset.h=''}
+}
+$('stp').addEventListener('pointerdown',e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;e.preventDefault();
+ if(a==='fuel'){if(S.fuel>=99.9){toast('التانك مليان');return}if(S.money<stPrice(stK)){toast('فلوسك مش كفاية');return}fueling=true;payAcc=0;$('stp').dataset.h=''}
+ else if(a==='stop'){fueling=false;S.money=Math.round(S.money);save();toast('✅ دفعت '+Math.round(payAcc)+' جنيه');payAcc=0;$('stp').dataset.h=''}
+ else if(a==='cof'){if(S.money<40){toast('فلوسك مش كفاية');return}S.money-=40;S.tired=Math.max(0,S.tired-35);save();toast('☕ ارتحت شوية')}});
 function logic(dt){
- tt+=dt;
+ tt+=dt;stationLogic(dt);
  // fatigue
  S.tired=Math.min(100,S.tired+dt*(V>1?.28:.04));
  const T=S.tired;
@@ -415,7 +480,7 @@ function render(){
   for(const [el,cm,sx] of [[a,mirL,-1],[b,mirR,1]]){const q=el.getBoundingClientRect();const vx=(q.left-r.left)*f,vw=q.width*f,vh=q.height*f,vy=cv.height-(q.top-r.top)*f-vh;mirrorView(cm,sx,Math.round(vx),Math.round(vy),Math.round(vw),Math.round(vh))}}
 }
 $('st').onclick=function(){this.remove();camUpdate(0);menu(S.jobs?'أهلا تاني يا معلم! شغلت '+S.jobs+' شحنة':'أهلا يا سواق، ابدأ أول شحنة')};
-window.__g={S,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
+window.__g={S,get X(){return X},set X(v){X=v},stzOf,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
 setInterval(save,5000);
 camUpdate(0);render();
 })();
