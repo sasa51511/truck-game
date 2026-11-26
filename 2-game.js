@@ -454,10 +454,27 @@ function camUpdate(dt){
   const ef=.13+.87*dsk;if(Math.abs(ef-envLast)>.01){envLast=ef;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial){const m=o.material;if(m.userData.e0===undefined)m.userData.e0=m.envMapIntensity;m.envMapIntensity=m.userData.e0*ef}})}
   scene.fog.color.setRGB(.04+.58*dsk+.25*w,.06+.62*dsk+.05*w,.11+.69*dsk-.08*w);
   const nl=1-dsk;for(const l of hlS)l.intensity=nl>.3?700*nl:0;
-  sunS.visible=dsk>.2;ren.toneMappingExposure=.9+.2*dsk}
+  sunS.visible=dsk>.2;ren.toneMappingExposure=.9+.2*dsk;sun.intensity*=1-.65*WX;hemi.intensity*=1-.25*WX;scene.fog.color.lerp(new THREE.Color(.36,.4,.45).multiplyScalar(.25+.75*dsk),Math.min(1,WX*.8))}
  if(frz){cam.position.copy(frzP);cam.quaternion.copy(frzQ)}
 }
 
+/* ---------- weather ---------- */
+let WX=0,WXt=0,wxT=70;const RN=1400,rPos=new Float32Array(RN*6),rOff=new Float32Array(RN*3);
+for(let i=0;i<RN;i++){rOff[i*3]=(Math.random()-.5)*46;rOff[i*3+1]=Math.random()*26;rOff[i*3+2]=-Math.random()*60+8}
+const rGeo=new THREE.BufferGeometry();rGeo.setAttribute('position',new THREE.BufferAttribute(rPos,3));
+const rainM=new THREE.LineSegments(rGeo,new THREE.LineBasicMaterial({color:0xcfdcf0,transparent:true,opacity:.0,depthWrite:false,fog:false}));rainM.frustumCulled=false;rainM.renderOrder=5;scene.add(rainM);
+const roadR0=roadMat.roughness,roadC0=roadMat.color.clone();
+function weatherUpdate(dt){
+ wxT-=dt;if(wxT<=0){WXt=WXt>0?0:(Math.random()<.65?.5+Math.random()*.5:0);wxT=WXt>0?60+Math.random()*60:100+Math.random()*120;if(WXt>0)toast('بدأت تمطر');else if(WX>.3)toast('المطر وقف')}
+ WX+=(WXt-WX)*Math.min(1,dt*.35);if(WX<.005&&WXt===0)WX=0;
+ rainM.visible=WX>.02;
+ const wet=Math.min(1,WX*1.6);roadMat.roughness=roadR0*(1-.62*wet);roadMat.color.copy(roadC0).multiplyScalar(1-.35*wet);
+ if(!rainM.visible)return;
+ rainM.material.opacity=Math.min(.55,WX*.7);rainM.position.set(cam.position.x,cam.position.y-8,cam.position.z);
+ const sp=34*dt,dz=V*dt;
+ for(let i=0;i<RN;i++){let y=rOff[i*3+1]-sp,z=rOff[i*3+2]+dz;if(y<0){y+=26;rOff[i*3]=(Math.random()-.5)*46}if(z>8)z-=60;rOff[i*3+1]=y;rOff[i*3+2]=z;
+  const o=i*6,x=rOff[i*3];rPos[o]=x;rPos[o+1]=y;rPos[o+2]=z;rPos[o+3]=x;rPos[o+4]=y+.9+V*.02;rPos[o+5]=z-V*.04-.1}
+ rGeo.attributes.position.needsUpdate=true}
 /* ---------- HUD & jobs ---------- */
 const hav=(a,b)=>{const t=Math.PI/180,dl=(b.la-a.la)*t,dn=(b.lo-a.lo)*t,x=Math.sin(dl/2)**2+Math.cos(a.la*t)*Math.cos(b.la*t)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(x))};
 function offers(){const idx=[];for(let i=0;i<CITY.length;i++)if(i!==S.city)idx.push(i);
@@ -594,7 +611,7 @@ function logic(dt){
  // zone toasts + fog
  const zn=zoneAt(Z+60);const key=(zn.c?'c':'r')+zn.t+(zn.ci||'');
  if(key!==lastZone){if(lastZone!==''&&zn.c)toast('🏙 '+CITY[zn.ci].n);lastZone=key}
- const fd=(zn.c?(zn.t==='cairo'?.0045:.0034):TH[zn.t].rural.fog);scene.fog.density+=(fd-scene.fog.density)*Math.min(1,dt*.5);
+ const fd=(zn.c?(zn.t==='cairo'?.0045:.0034):TH[zn.t].rural.fog)*(1+2.2*WX);scene.fog.density+=(fd-scene.fog.density)*Math.min(1,dt*.5);
  if(job){tleft-=dt;const jd=Z-Z0;
   if(jd>=job.d-6){const late=tleft<0;const pay=late?Math.round(job.pay/2):job.pay;S.money+=pay;S.jobs++;S.total+=pay;S.city=job.ti;const m=(late?'وصلت متأخر، نص الأجرة: ':'وصلت في الميعاد 🎉 قبضت: ')+pay+' جنيه ('+job.to+')';job=null;save();menu(m);return}}
  if(S.fuel<=0&&V<1){const fee=Math.min(S.money,100);S.money-=fee;S.fuel=20;job=null;save();menu('البنزين خلص! ونش سحبك وأخد '+fee+' جنيه ⛽')}
@@ -603,7 +620,7 @@ function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(paused){render();return}
- update(dt);logic(dt);camUpdate(dt);hud(dt);sndUpdate();render();
+ update(dt);weatherUpdate(dt);logic(dt);camUpdate(dt);hud(dt);sndUpdate();render();
  // adaptive quality
  fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
   if(fps<40&&post&&!lowq){post=false;ren.setRenderTarget(null)}else if(fps<28&&!lowq){post=false;lowq=true;PR=1;resize();nmir=false;$('ml').style.display=$('mr').style.display='none';ren.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}}
@@ -624,7 +641,7 @@ function render(){
   for(const [el,cm,sx] of [[a,mirL,-1],[b,mirR,1]]){const q=el.getBoundingClientRect();const vx=(q.left-r.left)*f,vw=q.width*f,vh=q.height*f,vy=cv.height-(q.top-r.top)*f-vh;mirrorView(cm,sx,Math.round(vx),Math.round(vy),Math.round(vw),Math.round(vh))}}
 }
 $('st').onclick=function(){this.remove();camUpdate(0);menu(S.jobs?'أهلا تاني يا معلم! شغلت '+S.jobs+' شحنة':'أهلا يا سواق، ابدأ أول شحنة')};
-window.__g={S,get cam(){return cam},set freeze(v){frz=v;if(v){frzP=cam.position.clone();frzQ=cam.quaternion.clone()}},get TOD(){return TOD},set TOD(v){TOD=v},get post(){return post},set post(v){post=v},get X(){return X},set X(v){X=v},stzOf,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
+window.__g={S,get WX(){return WX},set WX(v){WX=v;WXt=v;wxT=999},get cam(){return cam},set freeze(v){frz=v;if(v){frzP=cam.position.clone();frzQ=cam.quaternion.clone()}},get TOD(){return TOD},set TOD(v){TOD=v},get post(){return post},set post(v){post=v},get X(){return X},set X(v){X=v},stzOf,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
 setInterval(save,5000);
 camUpdate(0);render();
 }
