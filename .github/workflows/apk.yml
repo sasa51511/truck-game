@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - index.html
+      - game.js
+      - three.min.js
       - .github/workflows/apk.yml
 permissions:
   contents: write
@@ -23,6 +25,7 @@ jobs:
         run: |
           mkdir -p /tmp/app/www
           cp index.html /tmp/app/www/
+          cp game.js three.min.js /tmp/app/www/ || true
           cd /tmp/app
           npm init -y
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
