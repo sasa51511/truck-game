@@ -5,11 +5,11 @@ html,body{margin:0;height:100%;background:#111;color:#fff;font-family:sans-serif
 #s{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
 canvas{width:100%;max-height:100%;aspect-ratio:16/9;background:#000}
 #st{position:absolute;width:220px;height:56px;font-size:20px;border:0;border-radius:14px;background:#f5b400;font-weight:700}
-#h{position:absolute;top:8px;left:8px;background:#000a;padding:4px 10px;border-radius:8px;font-size:14px}
+#m{position:absolute;inset:0;background:#000d;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;text-align:center;overflow:auto}#m button{min-width:260px;padding:8px 12px;font-size:15px;border:0;border-radius:12px;background:#f5b400;font-weight:700}#m button.g{background:#555;color:#fff}#m h2{margin:0;font-size:20px}#m p{margin:0;font-size:14px}#h{white-space:pre;line-height:1.5;position:absolute;top:8px;left:8px;background:#000a;padding:4px 10px;border-radius:8px;font-size:14px}
 #p{direction:ltr;display:flex;justify-content:space-between;padding:12px;gap:10px}
 .sd{display:flex;gap:10px}
 .b{width:84px;height:84px;border-radius:16px;border:0;font-size:20px;font-weight:700;background:#333;color:#fff;touch-action:none}
-</style></head><body><div id="w"><div id="s"><canvas id="c" width="640" height="360"></canvas><button id="st">ابدأ القيادة 🚛</button><div id="h"></div></div>
+</style></head><body><div id="w"><div id="s"><canvas id="c" width="640" height="360"></canvas><button id="st">ابدأ القيادة 🚛</button><div id="h"></div><div id="m"></div></div>
 <div id="p"><div class="sd"><button class="b" data-k="l">◀</button><button class="b" data-k="r">▶</button></div><div class="sd"><button class="b" data-k="brake" style="background:#c0392b">فرامل</button><button class="b" data-k="gas" style="background:#2a9d4a">بنزين</button></div></div></div>
 <script>var E = (() => {
   var __defProp = Object.defineProperty;
@@ -57,10 +57,11 @@ canvas{width:100%;max-height:100%;aspect-ratio:16/9;background:#000}
     let raf = 0;
     const MAX = 9e3;
     const frame = (now) => {
+      if (window.PAUSED) { last = now; raf = requestAnimationFrame(frame); return; }
       const dt = Math.min(0.05, (now - last) / 1e3);
       last = now;
       const k = keys.current;
-      if (k.gas) speed += 3500 * dt;
+      if (k.gas && !window.NOFUEL) speed += 3500 * dt;
       else speed -= 800 * dt;
       if (k.brake) speed -= 7e3 * dt;
       speed = Math.max(0, Math.min(MAX, speed));
@@ -207,5 +208,47 @@ document.querySelectorAll('.b').forEach(b=>{const n=b.dataset.k;
  b.addEventListener('pointerdown',e=>{e.preventDefault();k.current[n]=true});
  ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>k.current[n]=false));
  b.addEventListener('contextmenu',e=>e.preventDefault());});
-document.getElementById('st').onclick=function(){this.remove();E.startGame(document.getElementById('c'),k,i=>{document.getElementById('h').textContent=i.speed+' كم/س · '+i.dist+' م'})};
+const $=id=>document.getElementById(id);
+let S={money:500,fuel:100,jobs:0,total:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('truck1')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('truck1',JSON.stringify(S))}catch(e){}};
+const CITIES=['القاهرة','الإسكندرية','أسيوط','سوهاج','الأقصر','أسوان','المنصورة','بورسعيد','الغردقة','طنطا','المنيا','قنا'];
+const CARGO=['خضار 🥬','أسمنت 🧱','طوب','أثاث 🛋','فاكهة 🍊','حديد','بنزين ⛽','دقيق 🌾','سيراميك','أجهزة كهربا 📺'];
+const R=(a,b)=>Math.floor(a+Math.random()*(b-a));
+let job=null,started=false,jd=0,tleft=0,lastDist=0,lastT=0;
+const FUELCOST=2, PERUNIT=0.008;
+function offers(){const o=[];for(let i=0;i<3;i++){const d=R(1500,7000)+(i*1500);const from=CITIES[R(0,12)];let to=CITIES[R(0,12)];if(to==from)to=CITIES[(CITIES.indexOf(from)+1)%12];
+ o.push({from,to,cargo:CARGO[R(0,10)],d,pay:Math.round(d/8/10)*10+R(0,10)*10,t:Math.round(d/45)+20});}return o}
+function show(h){const m=$('m');m.innerHTML=h;m.style.display='flex';window.PAUSED=true}
+function hide(){$('m').style.display='none';window.PAUSED=false}
+function menu(msg){
+ const of=offers();
+ let h='<h2>🚛 اختار شحنة</h2><p>'+(msg||'')+'</p><p>💰 '+S.money+' جنيه · ⛽ '+Math.round(S.fuel)+'%</p>';
+ of.forEach((j,i)=>{h+='<button data-j="'+i+'">'+j.cargo+' من '+j.from+' إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
+ const need=Math.ceil((100-S.fuel)*FUELCOST);
+ h+='<button class="g" data-f="1">تعبئة بنزين ('+need+' جنيه)</button>';
+ show(h);
+ $('m').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.f){const c=Math.min(S.money,need);S.fuel=Math.min(100,S.fuel+c/FUELCOST);S.money-=c;save();menu(c<need?'فلوسك مش كفاية لتعبئة كاملة':'تم التعبئة ✅');return}
+  if(S.fuel<5){menu('البنزين خلص، عبّي الأول ⛽');return}
+  job=of[+b.dataset.j];jd=0;tleft=job.t;lastDist=null;window.NOFUEL=false;hide();
+  if(!started){started=true;E.startGame($('c'),k,info)}});
+}
+function info(i){
+ const now=performance.now();
+ if(window.PAUSED){lastT=now;return}
+ if(lastDist===null){lastDist=i.dist;lastT=now}
+ const dd=Math.max(0,i.dist-lastDist);lastDist=i.dist;
+ const dt=Math.min(1,(now-lastT)/1000);lastT=now;
+ if(job){jd+=dd;tleft-=dt}
+ S.fuel=Math.max(0,S.fuel-dd*PERUNIT);
+ if(S.fuel<=0){window.NOFUEL=true}
+ let t=i.speed+' كم/س\n⛽ '+Math.round(S.fuel)+'%  💰 '+S.money;
+ if(job)t+='\n📦 '+job.cargo+' → '+job.to+'\n📍 '+Math.max(0,Math.round(job.d-jd))+' م  ⏱ '+Math.max(0,Math.round(tleft))+' ث';
+ $('h').textContent=t;
+ if(job&&jd>=job.d){const late=tleft<0;const pay=late?Math.round(job.pay/2):job.pay;S.money+=pay;S.jobs++;S.total+=pay;const m=late?'وصلت متأخر، نص الأجرة: ':'وصلت في الميعاد 🎉 قبضت: ';const c=job;job=null;save();menu(m+pay+' جنيه ('+c.to+')');return}
+ if(S.fuel<=0&&i.speed<3){window.NOFUEL=false;const fee=Math.min(S.money,100);S.money-=fee;S.fuel=20;save();job=null;menu('البنزين خلص! ونش سحبك وأخد '+fee+' جنيه ⛽')}
+}
+setInterval(save,5000);
+$('st').onclick=function(){this.remove();menu(S.jobs?'أهلا تاني يا معلم! شغلت '+S.jobs+' شحنة':'أهلا يا سواق، ابدأ أول شحنة')};
 </script></body></html>
