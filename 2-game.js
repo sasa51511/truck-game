@@ -1,9 +1,13 @@
 (function(){const AS=window.ASSETS||{};const IMG={};let _n=Object.keys(AS).length;function _boot(){
 const $=id=>document.getElementById(id);
+const ICONS={"fuel": "M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15 M4 20h11 M7 8h5 M14 9h2.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9l-2.5-2.5", "coffee": "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z M16 10h1.5a2.5 2.5 0 0 1 0 5H16 M8 3v3 M12 3v3", "bed": "M3 19V6 M3 15h18v4 M21 15v-2a3 3 0 0 0-3-3h-7v5 M7.5 12a1.5 1.5 0 1 0 .01 0", "map": "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14", "wrench": "M15 4a4.5 4.5 0 0 1 5 5.5L10.5 19a2.1 2.1 0 0 1-3-3L17 6.5", "truck": "M2 6h12v10H2z M14 9h4l4 4v3h-8z M6 18.5a1.5 1.5 0 1 0 .01 0 M17 18.5a1.5 1.5 0 1 0 .01 0", "cam": "M3 8h4l2-3h6l2 3h4v11H3z M12 17a3.5 3.5 0 1 0 .01 0", "cabv": "M4 20V9l3-5h10l3 5v11z M7 9h10 M8 20v-4h8v4", "frontv": "M3 17h18 M5 17V10l3-4h8l3 4v7 M8 13h.01 M16 13h.01", "spk": "M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M18.5 6.5a8 8 0 0 1 0 11", "spkoff": "M4 9v6h4l5 4V5L8 9z M17 9l5 6 M22 9l-5 6", "chl": "M15 5l-7 7 7 7", "chr": "M9 5l7 7-7 7", "gas": "M8 3h8l1.2 3L16 21H8L6.8 6z M9.5 8.5h5 M9.3 11.5h5.4 M9.2 14.5h5.6 M9.1 17.5h5.8", "brake": "M5 6h14v10H5z M8 9.5h8 M8 12.5h8 M12 16v5", "pin": "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z M12 12a2 2 0 1 0 .01 0", "clock": "M12 21a9 9 0 1 0 .01 0 M12 7v5l3 2", "coin": "M12 21a9 9 0 1 0 .01 0 M9 10.5c0-1 1.3-1.8 3-1.8s3 .8 3 1.8-1.3 1.6-3 1.9-3 .9-3 1.9 1.3 1.8 3 1.8 3-.8 3-1.8 M12 7v1.7 M12 16.3V18", "box": "M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10"};
+const ic=(n,z)=>'<svg class="ic" viewBox="0 0 24 24" width="'+(z||16)+'" height="'+(z||16)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICONS[n]+'"/></svg>';
+const strip=t=>String(t).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu,'').replace(/ {2,}/g,' ').trim();
+
 const k={l:false,r:false,gas:false,brake:false};
 document.querySelectorAll('.b').forEach(b=>{const n=b.dataset.k;
- b.addEventListener('pointerdown',e=>{e.preventDefault();k[n]=true});
- ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>k[n]=false));
+ b.addEventListener('pointerdown',e=>{e.preventDefault();k[n]=true;b.classList.add('on')});
+ ['pointerup','pointercancel','pointerleave'].forEach(t=>b.addEventListener(t,()=>{k[n]=false;b.classList.remove('on')}));
  b.addEventListener('contextmenu',e=>e.preventDefault());});
 window.addEventListener('keydown',e=>{const m={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'brake'}[e.key];if(m){k[m]=true;e.preventDefault()}});
 window.addEventListener('keyup',e=>{const m={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'brake'}[e.key];if(m)k[m]=false});
@@ -379,7 +383,7 @@ function fsPass(m,target){fsQuad.material=m;ren.setRenderTarget(target);ren.setV
 function sizePost(){if(!post)return;const W=cv.width,H=cv.height;try{if(rtS)rtS.dispose();if(rtA)rtA.dispose();if(rtB)rtB.dispose();rtS=mkRT(W,H,lowq?0:4);rtA=mkRT(Math.max(2,W>>2),Math.max(2,H>>2),0);rtB=mkRT(Math.max(2,W>>2),Math.max(2,H>>2),0)}catch(e){post=false}}
 function resize(){const s=$('s'),w=s.clientWidth,h=s.clientHeight;ren.setPixelRatio(PR);ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();sizePost()}
 window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe($('s'));resize();
-$('cam').onclick=()=>{view=(view+1)%3;$('cam').textContent=['👁','🚛','🎥'][view]};
+const camIc=['cam','cabv','frontv'];$('cam').innerHTML=ic('cam',24);$('cam').onclick=()=>{view=(view+1)%3;$('cam').innerHTML=ic(camIc[view],24)};$('snd').innerHTML=ic('spk',24);
 
 function mirrorView(cm,sx,vx,vy,vw,vh){
  cm.position.set(X+sx*1.9,3.0,-Z-2.4);cm.lookAt(X+sx*3.2,2.2,-Z+40);
@@ -461,7 +465,7 @@ function offers(){const idx=[];for(let i=0;i<CITY.length;i++)if(i!==S.city)idx.p
  const o=[];for(let q=0;q<3;q++){const ti=idx[q],f=CITY[S.city],t=CITY[ti];const km=hav(f,t);const d=Math.max(1200,Math.min(6500,Math.round(km*10/50)*50));
   o.push({fi:S.city,ti,fth:f.th,tth:t.th,from:f.n,to:t.n,cargo:CARGO[R(0,10)],d,pay:Math.round(d/5/10)*10+R(0,5)*10,t:Math.round(d/19)+25})}
  return o}
-function show(h){const m=$('m');m.innerHTML=h;m.style.display='flex';paused=true}
+function show(h){const m=$('m');m.innerHTML=strip(h);m.style.display='flex';paused=true}
 function hide(){$('m').style.display='none';paused=false;last=performance.now()}
 function mapView(){
  const px=c=>((c.lo-25)/10*300).toFixed(1),py=c=>((31.9-c.la)/8*190+6).toFixed(1);
@@ -477,7 +481,7 @@ function menu(msg){
  let h='<h2>🚛 '+cc.n+' — اختار شحنة</h2><p>'+(msg||'')+'</p><p>💰 '+S.money+' جنيه · ⛽ '+Math.round(S.fuel)+'% · 😴 '+Math.round(S.tired)+'%</p>';
  of.forEach((j,i)=>{h+='<button data-j="'+i+'" data-ti="'+j.ti+'">'+j.cargo+' إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
  const need=Math.ceil((100-S.fuel)*FUELCOST);
- h+='<div class="row"><button class="g" data-f="1">⛽ بنزين ('+need+')</button><button class="g" data-r="1">☕ قهوة (40)</button><button class="g" data-r="2">🛏 نوم (120)</button><button class="g" data-mp="1">🗺 الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">🔧 ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
+ h+='<div class="row"><button class="g" data-f="1">'+ic('fuel',15)+' بنزين ('+need+')</button><button class="g" data-r="1">'+ic('coffee',15)+' قهوة (40)</button><button class="g" data-r="2">'+ic('bed',15)+' نوم (120)</button><button class="g" data-mp="1">'+ic('map',15)+' الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">'+ic('wrench',15)+' ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
  show(h);
  $('m').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(b.dataset.mp){show('<h2>🗺 الخريطة</h2>'+mapView()+'<button class="g" id="bk">رجوع</button>');$('bk').onclick=()=>menu();return}
@@ -511,30 +515,44 @@ function sndUpdate(){if(!AC)return;if(AC.state==='suspended')AC.resume();const t
  wg.gain.setTargetAtTime(paused||!SND?0:Math.min(.09,V*.0028),t,.15);wf.frequency.setTargetAtTime(400+V*28,t,.2)}
 function crash(){if(!AC||!SND)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.35);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.45)}
 ['pointerdown','keydown'].forEach(e=>window.addEventListener(e,audioInit,{once:false,passive:true}));
-$('snd').onclick=()=>{SND=!SND;$('snd').textContent=SND?'🔊':'🔇';if(SND)audioInit()};
+$('snd').onclick=()=>{SND=!SND;$('snd').innerHTML=ic(SND?'spk':'spkoff',24);if(SND)audioInit()};
 let hudT=0,lastZone='',toastT=0,nap=0,tt=0;
-function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;toastT=3}
-const dbc=$('db'),dg=dbc.getContext('2d');
+function toast(t){const e=$('toast');e.textContent=strip(t);e.style.opacity=1;toastT=3}
+const dbc=$('db'),dg=dbc.getContext('2d'),P2={};
+function dIc(n,x,y,sz,col,lw){const p=P2[n]||(P2[n]=ICONS[n].split(' M').map((t,i)=>new Path2D((i?'M':'')+t)));dg.save();dg.translate(x-sz/2,y-sz/2);dg.scale(sz/24,sz/24);dg.strokeStyle=col;dg.lineWidth=lw||2;dg.lineCap='round';dg.lineJoin='round';p.forEach(q=>dg.stroke(q));dg.restore()}
+function dial(cx,cy,R,a0,a1,mx,step,major,lab,redFrom,val,sm){
+ const rg=dg.createRadialGradient(cx,cy-R*.2,R*.1,cx,cy,R);rg.addColorStop(0,'#1c2128');rg.addColorStop(1,'#07090c');
+ dg.fillStyle=rg;dg.beginPath();dg.arc(cx,cy,R,0,7);dg.fill();
+ const bz=dg.createLinearGradient(cx-R,cy-R,cx+R,cy+R);bz.addColorStop(0,'#e8ecf2');bz.addColorStop(.5,'#6b727c');bz.addColorStop(1,'#cfd5dd');
+ dg.strokeStyle=bz;dg.lineWidth=R*.07;dg.beginPath();dg.arc(cx,cy,R,0,7);dg.stroke();
+ for(let v=0;v<=mx+.1;v+=step){const f=v/mx,an=a0+(a1-a0)*f,mj=v%major===0,r1=R*(mj?.78:.84),r2=R*.92;dg.strokeStyle=redFrom!=null&&v>=redFrom?'#ff4d3d':'#d8dde5';dg.lineWidth=mj?(sm?2:3):1.5;dg.beginPath();dg.moveTo(cx+Math.cos(an)*r1,cy+Math.sin(an)*r1);dg.lineTo(cx+Math.cos(an)*r2,cy+Math.sin(an)*r2);dg.stroke();
+  if(mj&&lab){dg.fillStyle='#aab2bd';dg.font=(sm?'bold 15px':'bold 19px')+' sans-serif';dg.textAlign='center';dg.textBaseline='middle';dg.fillText(lab(v),cx+Math.cos(an)*R*.62,cy+Math.sin(an)*R*.62)}}
+ const fa=a0+(a1-a0)*Math.max(0,Math.min(1,val/mx));
+ dg.save();dg.translate(cx,cy);dg.rotate(fa);dg.shadowColor='rgba(255,60,30,.7)';dg.shadowBlur=8;dg.fillStyle='#ff5a3c';dg.beginPath();dg.moveTo(-R*.12,-2.2);dg.lineTo(R*.86,-1);dg.lineTo(R*.86,1);dg.lineTo(-R*.12,2.2);dg.closePath();dg.fill();dg.restore();
+ const hb=dg.createRadialGradient(cx,cy,0,cx,cy,R*.1);hb.addColorStop(0,'#f2f4f7');hb.addColorStop(1,'#59606a');dg.fillStyle=hb;dg.beginPath();dg.arc(cx,cy,R*.09,0,7);dg.fill()}
 function dashDraw(){const W=dbc.width,H=dbc.height;dg.clearRect(0,0,W,H);
- dg.fillStyle='rgba(8,10,14,.72)';dg.beginPath();if(dg.roundRect)dg.roundRect(0,0,W,H,16);else dg.rect(0,0,W,H);dg.fill();dg.strokeStyle='rgba(255,176,0,.55)';dg.lineWidth=2;dg.stroke();
- const cx=W*.5,cy=H*.62,R=H*.46,a0=Math.PI*.8,a1=Math.PI*2.2,kmh=V*3.6,mx=140;
- dg.lineWidth=7;dg.strokeStyle='#23272e';dg.beginPath();dg.arc(cx,cy,R,a0,a1);dg.stroke();
- const fr=Math.min(1,kmh/mx);dg.strokeStyle=kmh>100?'#ff4d3d':'#ffb000';dg.beginPath();dg.arc(cx,cy,R,a0,a0+(a1-a0)*fr);dg.stroke();
- dg.fillStyle='#c9ced6';dg.font='bold 9px sans-serif';dg.textAlign='center';for(let i=0;i<=7;i++){const an=a0+(a1-a0)*i/7;dg.fillText(String(i*20),cx+Math.cos(an)*(R-13),cy+Math.sin(an)*(R-13)+3)}
- const an=a0+(a1-a0)*fr;dg.strokeStyle='#ff5a3c';dg.lineWidth=3;dg.beginPath();dg.moveTo(cx,cy);dg.lineTo(cx+Math.cos(an)*(R-5),cy+Math.sin(an)*(R-5));dg.stroke();
- dg.fillStyle='#fff';dg.font='bold 22px sans-serif';dg.fillText(String(Math.round(kmh)),cx,cy+4);dg.font='9px sans-serif';dg.fillStyle='#9aa3af';dg.fillText('km/h',cx,cy+16);
- const bar=(x,y,w,v,c,l)=>{dg.fillStyle='#23272e';dg.fillRect(x,y,w,7);dg.fillStyle=v<.2?'#ff4d3d':c;dg.fillRect(x,y,w*Math.max(0,Math.min(1,v)),7);dg.fillStyle='#9aa3af';dg.font='8px sans-serif';dg.textAlign='left';dg.fillText(l,x,y-2)};
- bar(8,H-36,58,S.fuel/100,'#3ddc84','FUEL');bar(8,H-16,58,1-S.tired/100,'#4aa3ff','REST');bar(W-66,H-36,58,1-(S.dmg||0)/100,'#ffb000','BODY');
- const gr=V<1?'N':String(1+Math.min(5,Math.floor(V/6.5)));dg.fillStyle='#ffb000';dg.font='bold 13px sans-serif';dg.textAlign='right';dg.fillText(gr,W-10,H-14);
- const hr=Math.floor(TOD*24),mn=Math.floor((TOD*24-hr)*60);dg.fillStyle='#c9ced6';dg.font='11px sans-serif';dg.textAlign='left';dg.fillText((hr<10?'0':'')+hr+':'+(mn<10?'0':'')+mn,8,14)}
+ // base plate
+ const pl=dg.createLinearGradient(0,0,0,H);pl.addColorStop(0,'rgba(8,10,14,0)');pl.addColorStop(.45,'rgba(8,10,14,.5)');pl.addColorStop(1,'rgba(8,10,14,.72)');
+ const kmh=V*3.6;
+ // small gauges: fuel (left) rest (right), sweep 180 over the top
+ dial(118,166,70,Math.PI*1.08,Math.PI*1.92,100,25,50,v=>v===0?'E':v===100?'F':'',null,S.fuel,true);
+ dial(W-118,166,70,Math.PI*1.08,Math.PI*1.92,100,25,50,v=>v===0?'!':v===100?'OK':'',null,100-S.tired,true);
+ dIc('fuel',118,190,24,S.fuel<15?'#ff4d3d':'#7ee2a8',2.2);dIc('bed',W-118,190,24,S.tired>75?'#ff4d3d':'#7fb8ff',2.2);
+ // main speedometer
+ dial(W/2,140,100,Math.PI*.75,Math.PI*2.25,140,10,20,v=>String(v),110,kmh,false);
+ dg.textAlign='center';dg.textBaseline='middle';dg.fillStyle='#fff';dg.font='bold 34px sans-serif';dg.fillText(String(Math.round(kmh)),W/2,158);dg.fillStyle='#8f98a4';dg.font='bold 13px sans-serif';dg.fillText('KM/H',W/2,180);
+ const gr=V<1?'N':String(1+Math.min(5,Math.floor(V/6.5)));dg.fillStyle='#ffb000';dg.font='bold 20px sans-serif';dg.fillText(gr,W/2,108);
+ const dm=(S.dmg||0);dIc('wrench',W/2-34,214,20,dm>60?'#ff4d3d':dm>20?'#ffb000':'#7a828c',2.2);
+ dg.fillStyle='#262b33';dg.fillRect(W/2-18,212,52,5);dg.fillStyle=dm>60?'#ff4d3d':'#ffb000';dg.fillRect(W/2-18,212,52*Math.min(1,dm/100),5);
+ const hr=Math.floor(TOD*24),mn=Math.floor((TOD*24-hr)*60);dg.fillStyle='#aab2bd';dg.font='bold 14px sans-serif';dg.fillText((hr<10?'0':'')+hr+':'+(mn<10?'0':'')+mn,W/2,46)}
 function hud(dt){
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0}
- hudT+=dt;if(hudT<.08)return;hudT=0;
+ hudT+=dt;if(hudT<.07)return;hudT=0;
  dashDraw();
- let t='💰 '+Math.round(S.money);
- if(job){const jd=Z-Z0;t+='\n📦 '+job.cargo+' → '+job.to+'\n📍 '+Math.max(0,Math.round(job.d-jd))+' م  ⏱ '+Math.max(0,Math.round(tleft))+' ث'}
- const sd=stzOf(stK)-Z;if(sd>-30&&sd<1500)t+='\n⛽ محطة بعد '+Math.max(0,Math.round(sd))+' م';
- $('h').textContent=t;
+ let t='<div class="cash">'+ic('coin',18)+'<b>'+Math.round(S.money).toLocaleString('en')+'</b><i>ج</i></div>';
+ if(job){const jd=Z-Z0;t+='<div>'+ic('box',15)+strip(job.cargo)+' &larr; '+job.to+'</div><div>'+ic('pin',15)+Math.max(0,Math.round(job.d-jd))+' م &nbsp; '+ic('clock',15)+Math.max(0,Math.round(tleft))+' ث</div>'}
+ const sd=stzOf(stK)-Z;if(sd>-30&&sd<1500)t+='<div class="st">'+ic('fuel',15)+'محطة بعد '+Math.max(0,Math.round(sd))+' م</div>';
+ $('h').innerHTML=t;
 }
 function stationLogic(dt){
  const sz=stzOf(stK),pz=Z+.3;
@@ -551,7 +569,7 @@ function stationLogic(dt){
  if(fueling){const a=new THREE.Vector3(12.2,1.0,-(sz+(Math.abs(pz-(sz-2.5))<Math.abs(pz-(sz+2.5))?-2.5:2.5)));const b=new THREE.Vector3(X+1.5,.9,-pz);const dv=b.clone().sub(a),len=dv.length();hose.position.copy(a).addScaledVector(dv,.5);hose.scale.set(1,len,1);hose.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize())}
  const p=$('stp');
  if(near&&!paused){p.style.display='flex';
-  const html=fueling?'<button data-a="stop">⏹ كفاية · ⛽ '+Math.round(S.fuel)+'% · 💰 '+Math.round(S.money)+'</button>':'<button data-a="fuel">⛽ عبّي ('+price.toFixed(1)+' ج/%)</button><button data-a="cof">☕ قهوة (40)</button>'+((S.dmg||0)>1?'<button data-a="rep">🔧 تصليح ('+Math.ceil(S.dmg*4)+')</button>':'');
+  const html=fueling?'<button data-a="stop">'+ic('fuel',18)+' كفاية · '+Math.round(S.fuel)+'% · '+Math.round(S.money)+' ج</button>':'<button data-a="fuel">'+ic('fuel',18)+' عبّي ('+price.toFixed(1)+' ج/%)</button><button data-a="cof">'+ic('coffee',18)+' قهوة (40)</button>'+((S.dmg||0)>1?'<button data-a="rep">'+ic('wrench',18)+' تصليح ('+Math.ceil(S.dmg*4)+')</button>':'');
   if(p.dataset.h!==html){p.dataset.h=html;p.innerHTML=html}
  }else{p.style.display='none';p.dataset.h=''}
 }
