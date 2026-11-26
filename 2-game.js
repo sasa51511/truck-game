@@ -9,7 +9,7 @@ window.addEventListener('keydown',e=>{const m={ArrowLeft:'l',a:'l',ArrowRight:'r
 window.addEventListener('keyup',e=>{const m={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'gas',w:'gas',ArrowDown:'brake',s:'brake',' ':'brake'}[e.key];if(m)k[m]=false});
 
 /* ---------- save / state ---------- */
-let S={money:500,fuel:100,jobs:0,total:0,city:0,tired:0};
+let S={money:500,fuel:100,jobs:0,total:0,city:0,tired:0,dmg:0};let TOD=.40,SND=true;
 try{const o=JSON.parse(localStorage.getItem('truck2')||localStorage.getItem('truck1')||'{}');Object.assign(S,o)}catch(e){}
 const save=()=>{try{localStorage.setItem('truck2',JSON.stringify(S))}catch(e){}};
 const CARGO=['خضار 🥬','أسمنت 🧱','طوب','أثاث 🛋','فاكهة 🍊','حديد','بنزين ⛽','دقيق 🌾','سيراميك','أجهزة كهربا 📺'];
@@ -41,7 +41,7 @@ function worldUV(m,scale,flags){flags=flags||'mnr';m.onBeforeCompile=sh=>{sh.ver
 function pbr(d,n,r,scale,o,flags){o=o||{};const m=new THREE.MeshStandardMaterial(Object.assign({map:TX(IMG[d],1),normalMap:TX(IMG[n]),roughness:1},o));if(r)m.roughnessMap=TX(IMG[r]);if(o.ns)m.normalScale.set(o.ns,o.ns);return worldUV(m,scale,flags)}
 
 /* lights */
-scene.add(new THREE.HemisphereLight(0xbfdcff,0xc8a56a,.6));
+const moon=new THREE.DirectionalLight(0x7f95cf,0);scene.add(moon);const hemi=new THREE.HemisphereLight(0xbfdcff,0xc8a56a,.6);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff1d6,3.4);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 const sc=sun.shadow.camera;sc.left=-22;sc.right=22;sc.top=22;sc.bottom=-22;sc.near=1;sc.far=160;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.04;
@@ -339,6 +339,8 @@ const wheelRim=new THREE.Mesh(new THREE.TorusGeometry(.2,.03,8,20),dark);wheelRi
 const steerG=wheelRim;
 
 const interior=[wheelRim];
+const dash=new THREE.Mesh(new THREE.BoxGeometry(2.3,.5,.9),dark);dash.position.set(0,2.55,-2.85);truck.add(dash);interior.push(dash);
+const hlS=[];for(const sx of [-1,1]){const l=new THREE.SpotLight(0xfff0cf,0,120,.55,.5,1.2);l.position.set(sx*.95,1.5,-3.4);l.target.position.set(sx*.4,.2,-48);truck.add(l,l.target);hlS.push(l)}
 truck.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
 
 /* gate */
@@ -377,7 +379,7 @@ function fsPass(m,target){fsQuad.material=m;ren.setRenderTarget(target);ren.setV
 function sizePost(){if(!post)return;const W=cv.width,H=cv.height;try{if(rtS)rtS.dispose();if(rtA)rtA.dispose();if(rtB)rtB.dispose();rtS=mkRT(W,H,lowq?0:4);rtA=mkRT(Math.max(2,W>>2),Math.max(2,H>>2),0);rtB=mkRT(Math.max(2,W>>2),Math.max(2,H>>2),0)}catch(e){post=false}}
 function resize(){const s=$('s'),w=s.clientWidth,h=s.clientHeight;ren.setPixelRatio(PR);ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();sizePost()}
 window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe($('s'));resize();
-$('cam').onclick=()=>{view=1-view;$('cam').textContent=view?'🚛':'👁'};
+$('cam').onclick=()=>{view=(view+1)%3;$('cam').textContent=['👁','🚛','🎥'][view]};
 
 function mirrorView(cm,sx,vx,vy,vw,vh){
  cm.position.set(X+sx*1.9,3.0,-Z-2.4);cm.lookAt(X+sx*3.2,2.2,-Z+40);
@@ -391,7 +393,7 @@ function update(dt){
  if(k.gas&&S.fuel>0)V+=9*(1-V/42)*dt;else V-=1.3*dt;
  if(k.brake)V-=17*dt;
  const off=Math.abs(X)>RW/2+.3&&!(onAp&&X>0);if(off){V-=10*dt;if(V>16)V-=(V-16)*dt*2}
- V=Math.max(0,Math.min(40,V));
+ V=Math.max(0,Math.min(40*(1-(S.dmg||0)*.004),V));
  const st=(k.r?1:0)-(k.l?1:0);steer+=(st-steer)*Math.min(1,dt*7);
  X+=steer*dt*(2.2+V*.2);X=Math.max(-RW/2-4,Math.min(onAp?10.6:RW/2+4,X));if(fueling)V=0;
  yaw+=(-steer*.06-yaw)*Math.min(1,dt*5);
@@ -407,7 +409,7 @@ function update(dt){
   const tz=-Z;
   // truck rect z from tz-3.3 to tz+15.6 ; car z +-2.2
   const front=tz-3.3,rear=tz+15.7;
-  if(dx<1.55&&dz+2.2>front&&dz-2.2<rear&&cool<=0){V=Math.min(V,t.v*.55);cool=1.3;shake=.5;X+=(X>=t.x?1:-1)*.8}
+  if(dx<1.55&&dz+2.2>front&&dz-2.2<rear&&cool<=0){S.dmg=Math.min(100,(S.dmg||0)+4+Math.max(0,V-t.v)*.7);crash();V=Math.min(V,t.v*.55);cool=1.3;shake=.5;X+=(X>=t.x?1:-1)*.8}
  }
  if(shake>0)shake=Math.max(0,shake-dt);
  // chunks
@@ -421,7 +423,7 @@ function update(dt){
 }
 const brakeOn=new THREE.MeshStandardMaterial({color:0xff2020,emissive:0xff1010,emissiveIntensity:1.6});
 
-let frz=false,frzP=null,frzQ=null;
+let frz=false,frzP=null,frzQ=null,envLast=1;
 function camUpdate(dt){
  if(frz&&!frzP){frzP=cam.position.clone();frzQ=cam.quaternion.clone()}
  const tx=X,tz=-Z;
@@ -429,8 +431,10 @@ function camUpdate(dt){
  const fov=62+V*.35;if(Math.abs(cam.fov-fov)>.2){cam.fov=fov;cam.updateProjectionMatrix()}
  if(view===0){
   camSide+=((Math.abs(Z-stzOf(stK))<45?-1:1)-camSide)*Math.min(1,dt*2);cam.position.set(tx+6.5*camSide+shk,7+shk,tz+23);cam.lookAt(tx-.5,2.4,tz-10);
- }else{
+ }else if(view===1){
   cam.position.set(tx-.62+shk,3.3+shk*.5,tz-1.35);cam.lookAt(tx-.5+steer*0.5,3.1,tz-40);
+ }else{
+  cam.position.set(tx+shk*.5,2.0+shk*.3,tz-4.2);cam.lookAt(tx+steer*1.2,1.7,tz-45);
  }
  truck.position.set(tx,0,tz);truck.rotation.y=yaw;truck.rotation.z=steer*.012;
  interior.forEach(o=>o.visible=view===1);
@@ -439,6 +443,14 @@ function camUpdate(dt){
  sunS.position.set(cam.position.x+SUNDIR.x*800,SUNDIR.y*800,cam.position.z-SUNDIR.z*0+SUNDIR.z*800);
  const tt=performance.now()/1000;
  for(const c of clouds){const a=c.userData.a+tt*.004;c.position.set(cam.position.x+Math.cos(a)*c.userData.r,c.userData.h,cam.position.z+Math.sin(a)*c.userData.r)}
+
+ {const sh=Math.sin((TOD-.25)*6.2832),day=Math.min(1,Math.max(0,(sh+.15)/.5)),dsk=day*day*(3-2*day),w=Math.exp(-Math.pow(sh/.28,2));
+  sun.intensity=3.4*dsk;sun.color.setRGB(1,.94-.3*w,.84-.5*w);hemi.intensity=.2+.4*dsk;moon.intensity=1.1*(1-dsk);moon.position.set(X+30,60,-Z-40);
+  scene.backgroundIntensity=.03+.97*dsk;
+  const ef=.13+.87*dsk;if(Math.abs(ef-envLast)>.01){envLast=ef;scene.traverse(o=>{if(o.material&&o.material.isMeshStandardMaterial){const m=o.material;if(m.userData.e0===undefined)m.userData.e0=m.envMapIntensity;m.envMapIntensity=m.userData.e0*ef}})}
+  scene.fog.color.setRGB(.04+.58*dsk+.25*w,.06+.62*dsk+.05*w,.11+.69*dsk-.08*w);
+  const nl=1-dsk;for(const l of hlS)l.intensity=nl>.3?700*nl:0;
+  sunS.visible=dsk>.2;ren.toneMappingExposure=.9+.2*dsk}
  if(frz){cam.position.copy(frzP);cam.quaternion.copy(frzQ)}
 }
 
@@ -465,10 +477,11 @@ function menu(msg){
  let h='<h2>🚛 '+cc.n+' — اختار شحنة</h2><p>'+(msg||'')+'</p><p>💰 '+S.money+' جنيه · ⛽ '+Math.round(S.fuel)+'% · 😴 '+Math.round(S.tired)+'%</p>';
  of.forEach((j,i)=>{h+='<button data-j="'+i+'" data-ti="'+j.ti+'">'+j.cargo+' إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
  const need=Math.ceil((100-S.fuel)*FUELCOST);
- h+='<div class="row"><button class="g" data-f="1">⛽ بنزين ('+need+')</button><button class="g" data-r="1">☕ قهوة (40)</button><button class="g" data-r="2">🛏 نوم (120)</button><button class="g" data-mp="1">🗺 الخريطة</button></div>';
+ h+='<div class="row"><button class="g" data-f="1">⛽ بنزين ('+need+')</button><button class="g" data-r="1">☕ قهوة (40)</button><button class="g" data-r="2">🛏 نوم (120)</button><button class="g" data-mp="1">🗺 الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">🔧 ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
  show(h);
  $('m').querySelectorAll('button').forEach(b=>b.onclick=()=>{
   if(b.dataset.mp){show('<h2>🗺 الخريطة</h2>'+mapView()+'<button class="g" id="bk">رجوع</button>');$('bk').onclick=()=>menu();return}
+  if(b.dataset.w){const c=Math.ceil(S.dmg*5);if(S.money<c){menu('فلوسك مش كفاية للورشة');return}S.money-=c;S.dmg=0;save();menu('الشاحنة زي الجديدة 🔧');return}
   if(b.dataset.f){const c=Math.min(S.money,need);S.fuel=Math.min(100,S.fuel+c/FUELCOST);S.money-=c;save();menu(c<need?'فلوسك مش كفاية لتعبئة كاملة':'تم التعبئة ✅');return}
   if(b.dataset.r){const co=b.dataset.r==='1'?40:120;if(S.money<co){menu('فلوسك مش كفاية للراحة');return}S.money-=co;S.tired=b.dataset.r==='1'?Math.max(0,S.tired-35):0;save();menu(b.dataset.r==='1'?'شربت قهوة وارتحت شوية ☕':'نمت كويس 🛏 ');return}
   if(S.fuel<5){menu('البنزين خلص، عبّي الأول ⛽');return}
@@ -480,12 +493,45 @@ function menu(msg){
   setupAll();hide();
   if(!started){started=true;requestAnimationFrame(loop)}});
 }
+
+/* ---- engine sound (WebAudio, synthesized) ---- */
+let AC=null,eo1,eo2,eg,ef,wg,wf;
+function audioInit(){if(AC||!SND)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
+ eg=AC.createGain();eg.gain.value=0;ef=AC.createBiquadFilter();ef.type='lowpass';ef.frequency.value=420;
+ eo1=AC.createOscillator();eo1.type='sawtooth';eo2=AC.createOscillator();eo2.type='square';const g2=AC.createGain();g2.gain.value=.35;
+ eo1.connect(ef);eo2.connect(g2);g2.connect(ef);ef.connect(eg);eg.connect(AC.destination);eo1.start();eo2.start();
+ const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;wf=AC.createBiquadFilter();wf.type='bandpass';wf.frequency.value=600;wg=AC.createGain();wg.gain.value=0;ns.connect(wf);wf.connect(wg);wg.connect(AC.destination);ns.start()}catch(e){AC=null}}
+function sndUpdate(){if(!AC)return;if(AC.state==='suspended')AC.resume();const t=AC.currentTime;
+ const gears=[0,6,12,19,27,35],gi=Math.min(5,gears.findIndex((g,i)=>V<(gears[i+1]||99)));const lo=gears[gi],hi=gears[gi+1]||45;
+ const th=k.gas&&S.fuel>0&&!paused?1:0;const rpm=750+((V-lo)/(hi-lo))*1500*(gi?1:.9)+th*260+(V<1?th*500:0);
+ const f=rpm/60*1.5;eo1.frequency.setTargetAtTime(f,t,.05);eo2.frequency.setTargetAtTime(f*.5,t,.05);
+ ef.frequency.setTargetAtTime(380+rpm*.25+th*200,t,.08);
+ eg.gain.setTargetAtTime(paused||!SND||fueling?(fueling?.025:0):.05+th*.045,t,.1);
+ wg.gain.setTargetAtTime(paused||!SND?0:Math.min(.09,V*.0028),t,.15);wf.frequency.setTargetAtTime(400+V*28,t,.2)}
+function crash(){if(!AC||!SND)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.35);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.45)}
+['pointerdown','keydown'].forEach(e=>window.addEventListener(e,audioInit,{once:false,passive:true}));
+$('snd').onclick=()=>{SND=!SND;$('snd').textContent=SND?'🔊':'🔇';if(SND)audioInit()};
 let hudT=0,lastZone='',toastT=0,nap=0,tt=0;
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;toastT=3}
+const dbc=$('db'),dg=dbc.getContext('2d');
+function dashDraw(){const W=dbc.width,H=dbc.height;dg.clearRect(0,0,W,H);
+ dg.fillStyle='rgba(8,10,14,.72)';dg.beginPath();if(dg.roundRect)dg.roundRect(0,0,W,H,16);else dg.rect(0,0,W,H);dg.fill();dg.strokeStyle='rgba(255,176,0,.55)';dg.lineWidth=2;dg.stroke();
+ const cx=W*.5,cy=H*.62,R=H*.46,a0=Math.PI*.8,a1=Math.PI*2.2,kmh=V*3.6,mx=140;
+ dg.lineWidth=7;dg.strokeStyle='#23272e';dg.beginPath();dg.arc(cx,cy,R,a0,a1);dg.stroke();
+ const fr=Math.min(1,kmh/mx);dg.strokeStyle=kmh>100?'#ff4d3d':'#ffb000';dg.beginPath();dg.arc(cx,cy,R,a0,a0+(a1-a0)*fr);dg.stroke();
+ dg.fillStyle='#c9ced6';dg.font='bold 9px sans-serif';dg.textAlign='center';for(let i=0;i<=7;i++){const an=a0+(a1-a0)*i/7;dg.fillText(String(i*20),cx+Math.cos(an)*(R-13),cy+Math.sin(an)*(R-13)+3)}
+ const an=a0+(a1-a0)*fr;dg.strokeStyle='#ff5a3c';dg.lineWidth=3;dg.beginPath();dg.moveTo(cx,cy);dg.lineTo(cx+Math.cos(an)*(R-5),cy+Math.sin(an)*(R-5));dg.stroke();
+ dg.fillStyle='#fff';dg.font='bold 22px sans-serif';dg.fillText(String(Math.round(kmh)),cx,cy+4);dg.font='9px sans-serif';dg.fillStyle='#9aa3af';dg.fillText('km/h',cx,cy+16);
+ const bar=(x,y,w,v,c,l)=>{dg.fillStyle='#23272e';dg.fillRect(x,y,w,7);dg.fillStyle=v<.2?'#ff4d3d':c;dg.fillRect(x,y,w*Math.max(0,Math.min(1,v)),7);dg.fillStyle='#9aa3af';dg.font='8px sans-serif';dg.textAlign='left';dg.fillText(l,x,y-2)};
+ bar(8,H-36,58,S.fuel/100,'#3ddc84','FUEL');bar(8,H-16,58,1-S.tired/100,'#4aa3ff','REST');bar(W-66,H-36,58,1-(S.dmg||0)/100,'#ffb000','BODY');
+ const gr=V<1?'N':String(1+Math.min(5,Math.floor(V/6.5)));dg.fillStyle='#ffb000';dg.font='bold 13px sans-serif';dg.textAlign='right';dg.fillText(gr,W-10,H-14);
+ const hr=Math.floor(TOD*24),mn=Math.floor((TOD*24-hr)*60);dg.fillStyle='#c9ced6';dg.font='11px sans-serif';dg.textAlign='left';dg.fillText((hr<10?'0':'')+hr+':'+(mn<10?'0':'')+mn,8,14)}
 function hud(dt){
  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0}
- hudT+=dt;if(hudT<.12)return;hudT=0;
- let t=Math.round(V*3.6)+' كم/س\n⛽ '+Math.round(S.fuel)+'%  💰 '+Math.round(S.money)+'  😴 '+Math.round(S.tired)+'%';
+ hudT+=dt;if(hudT<.08)return;hudT=0;
+ dashDraw();
+ let t='💰 '+Math.round(S.money);
  if(job){const jd=Z-Z0;t+='\n📦 '+job.cargo+' → '+job.to+'\n📍 '+Math.max(0,Math.round(job.d-jd))+' م  ⏱ '+Math.max(0,Math.round(tleft))+' ث'}
  const sd=stzOf(stK)-Z;if(sd>-30&&sd<1500)t+='\n⛽ محطة بعد '+Math.max(0,Math.round(sd))+' م';
  $('h').textContent=t;
@@ -505,16 +551,18 @@ function stationLogic(dt){
  if(fueling){const a=new THREE.Vector3(12.2,1.0,-(sz+(Math.abs(pz-(sz-2.5))<Math.abs(pz-(sz+2.5))?-2.5:2.5)));const b=new THREE.Vector3(X+1.5,.9,-pz);const dv=b.clone().sub(a),len=dv.length();hose.position.copy(a).addScaledVector(dv,.5);hose.scale.set(1,len,1);hose.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dv.normalize())}
  const p=$('stp');
  if(near&&!paused){p.style.display='flex';
-  const html=fueling?'<button data-a="stop">⏹ كفاية · ⛽ '+Math.round(S.fuel)+'% · 💰 '+Math.round(S.money)+'</button>':'<button data-a="fuel">⛽ عبّي ('+price.toFixed(1)+' ج/%)</button><button data-a="cof">☕ قهوة (40)</button>';
+  const html=fueling?'<button data-a="stop">⏹ كفاية · ⛽ '+Math.round(S.fuel)+'% · 💰 '+Math.round(S.money)+'</button>':'<button data-a="fuel">⛽ عبّي ('+price.toFixed(1)+' ج/%)</button><button data-a="cof">☕ قهوة (40)</button>'+((S.dmg||0)>1?'<button data-a="rep">🔧 تصليح ('+Math.ceil(S.dmg*4)+')</button>':'');
   if(p.dataset.h!==html){p.dataset.h=html;p.innerHTML=html}
  }else{p.style.display='none';p.dataset.h=''}
 }
 $('stp').addEventListener('pointerdown',e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;e.preventDefault();
  if(a==='fuel'){if(S.fuel>=99.9){toast('التانك مليان');return}if(S.money<stPrice(stK)){toast('فلوسك مش كفاية');return}fueling=true;payAcc=0;$('stp').dataset.h=''}
  else if(a==='stop'){fueling=false;S.money=Math.round(S.money);save();toast('✅ دفعت '+Math.round(payAcc)+' جنيه');payAcc=0;$('stp').dataset.h=''}
+ else if(a==='rep'){const c=Math.ceil(S.dmg*4);if(S.money<c){toast('فلوسك مش كفاية');return}S.money-=c;S.dmg=0;save();toast('🔧 الشاحنة اتصلحت');$('stp').dataset.h=''}
  else if(a==='cof'){if(S.money<40){toast('فلوسك مش كفاية');return}S.money-=40;S.tired=Math.max(0,S.tired-35);save();toast('☕ ارتحت شوية')}});
 function logic(dt){
- tt+=dt;stationLogic(dt);
+ tt+=dt;TOD=(TOD+dt/480)%1;stationLogic(dt);
+ if(S.dmg>=100){const fee=Math.min(S.money,150);S.money-=fee;S.dmg=40;V=0;job=null;save();menu('الشاحنة باظت! ونش سحبك للورشة وأخد '+fee+' جنيه 🔧');return}
  // fatigue
  S.tired=Math.min(100,S.tired+dt*(V>1?.28:.04));
  const T=S.tired;
@@ -537,7 +585,7 @@ function loop(now){
  requestAnimationFrame(loop);
  const dt=Math.min(.05,(now-last)/1000);last=now;
  if(paused){render();return}
- update(dt);logic(dt);camUpdate(dt);hud(dt);render();
+ update(dt);logic(dt);camUpdate(dt);hud(dt);sndUpdate();render();
  // adaptive quality
  fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
   if(fps<40&&post&&!lowq){post=false;ren.setRenderTarget(null)}else if(fps<28&&!lowq){post=false;lowq=true;PR=1;resize();nmir=false;$('ml').style.display=$('mr').style.display='none';ren.shadowMap.enabled=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}}
@@ -558,7 +606,7 @@ function render(){
   for(const [el,cm,sx] of [[a,mirL,-1],[b,mirR,1]]){const q=el.getBoundingClientRect();const vx=(q.left-r.left)*f,vw=q.width*f,vh=q.height*f,vy=cv.height-(q.top-r.top)*f-vh;mirrorView(cm,sx,Math.round(vx),Math.round(vy),Math.round(vw),Math.round(vh))}}
 }
 $('st').onclick=function(){this.remove();camUpdate(0);menu(S.jobs?'أهلا تاني يا معلم! شغلت '+S.jobs+' شحنة':'أهلا يا سواق، ابدأ أول شحنة')};
-window.__g={S,get cam(){return cam},set freeze(v){frz=v;if(v){frzP=cam.position.clone();frzQ=cam.quaternion.clone()}},get post(){return post},set post(v){post=v},get X(){return X},set X(v){X=v},stzOf,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
+window.__g={S,get cam(){return cam},set freeze(v){frz=v;if(v){frzP=cam.position.clone();frzQ=cam.quaternion.clone()}},get TOD(){return TOD},set TOD(v){TOD=v},get post(){return post},set post(v){post=v},get X(){return X},set X(v){X=v},stzOf,ren,get Z0(){return Z0},setJobIdx:null,get Z(){return Z},set Z(v){Z=v},get job(){return job},k,setView:v=>{view=v},get V(){return V},set V(v){V=v}};
 setInterval(save,5000);
 camUpdate(0);render();
 }
