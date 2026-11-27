@@ -26,7 +26,7 @@ jobs:
         run: |
           mkdir -p /tmp/app/www
           cp index.html /tmp/app/www/
-          cp 1-three.min.js 1-assets.js 2-game.js /tmp/app/www/ || true
+          cp *.js /tmp/app/www/
           cd /tmp/app
           npm init -y
           npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
