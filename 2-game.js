@@ -387,12 +387,16 @@ window.__tw=[];window.__trm=null;
   m.position.set(-(bx.min.x+bx.max.x)/2,-bx.min.y,-bx.min.z);
   holder.rotation.y=Math.PI;holder.position.z=(bx.max.z-bx.min.z)-4.4;
   for(const c of old)c.visible=false;
+  window.__dm=[];m.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.name!=='trailer_mesh'){const mt=o.material;if(!mt.__oc){mt.__oc=mt.color.clone();mt.__or=mt.roughness}window.__dm.push(mt)}});
   truck.add(holder);window.__tg=holder;window.__tbx=bx;
  },e=>console.error('glb',e));
 })();
 const hlS=[];for(const sx of [-1,1]){const l=new THREE.SpotLight(0xfff0cf,0,120,.55,.5,1.2);l.position.set(sx*.95,1.5,-3.4);l.target.position.set(sx*.4,.2,-48);truck.add(l,l.target);hlS.push(l)}
 truck.traverse(o=>{if(o.isMesh)o.receiveShadow=true});
 
+const DIRTC=new THREE.Color(0x5b4630);let _dl=-1;
+function applyDirt(){const d=S.dirt||0;if(Math.abs(d-_dl)<.01)return;_dl=d;(window.__dm||[]).forEach(mt=>{mt.color.copy(mt.__oc).lerp(DIRTC,Math.min(.75,d*.8));if(mt.__or!==undefined)mt.roughness=Math.min(1,mt.__or+d*.4)})}
+setInterval(applyDirt,400);
 /* gate */
 function mkGate(){const gate=new THREE.Group();gate.visible=false;scene.add(gate);
 const gPostG=new THREE.BoxGeometry(.5,9,.5);const mGate=new THREE.MeshStandardMaterial({color:0xf5b400,roughness:.5,metalness:.3});
@@ -449,7 +453,7 @@ function update(dt){
  X+=steer*dt*(2.2+V*.2);X=Math.max(-RW/2-.9,Math.min(onAp?10.6:RW/2+4,X));if(fueling)V=0;
  yaw+=(-steer*.06-yaw)*Math.min(1,dt*5);
  Z+=V*dt;
- if(S.fuel>0)S.fuel=Math.max(0,S.fuel-V*dt*PERM*TK().fc*(1+(job?job.tons/60:0)));
+ S.dirt=Math.min(1,(S.dirt||0)+V*dt*.00006*(1+WX*2.5));if(S.fuel>0)S.fuel=Math.max(0,S.fuel-V*dt*PERM*TK().fc*(1+(job?job.tons/60:0)));
  // traffic
  cool=Math.max(0,cool-dt);
  for(const t of traffic){t.z+=t.v*dt;
@@ -545,9 +549,10 @@ function menu(msg){
  let h='<h2>🚛 '+cc.n+' — اختار شحنة</h2><p>'+(msg||'')+'</p><p>💰 '+S.money+' جنيه · ⛽ '+Math.round(S.fuel)+'% · 😴 '+Math.round(S.tired)+'%</p>';
  of.forEach((j,i)=>{h+='<button data-j="'+i+'" data-ti="'+j.ti+'">'+j.cargo+' '+j.tons+' طن إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
  const need=Math.ceil((100-S.fuel)*FUELCOST);
- h+='<div class="row"><button class="g" data-f="1">'+ic('fuel',15)+' بنزين ('+need+')</button><button class="g" data-r="1">'+ic('coffee',15)+' قهوة (40)</button><button class="g" data-r="2">'+ic('bed',15)+' نوم (120)</button><button class="g" data-sh="1">🚚 الشاحنات</button><button class="g" data-mp="1">'+ic('map',15)+' الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">'+ic('wrench',15)+' ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
+ h+='<div class="row"><button class="g" data-f="1">'+ic('fuel',15)+' بنزين ('+need+')</button><button class="g" data-r="1">'+ic('coffee',15)+' قهوة (40)</button><button class="g" data-r="2">'+ic('bed',15)+' نوم (120)</button><button class="g" data-wa="1">🧽 غسيل ('+Math.ceil((S.dirt||0)*100)+'%)</button><button class="g" data-sh="1">🚚 الشاحنات</button><button class="g" data-mp="1">'+ic('map',15)+' الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">'+ic('wrench',15)+' ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
  show(h);
  $('m').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.wa){if((S.dirt||0)<.03){menu('الشاحنة نضيفة ✨');return}const c=Math.ceil((S.dirt||0)*80);if(S.money<c){menu('فلوسك مش كفاية للغسيل ('+c+')');return}S.money-=c;S.dirt=0;save();menu('غسلت الشاحنة 🧽 ('+c+' جنيه)');return}
   if(b.dataset.sh){const own=S.own||[0];let t='<h2>🚚 معرض الشاحنات</h2><p>شاحنتك: '+TK().n+' · '+TK().cap+' طن</p><p>💰 '+S.money+' جنيه</p>';
    TRUCKS.forEach((x,i)=>{const o=own.includes(i);t+='<button data-bt="'+i+'" class="'+((S.tk||0)===i?'g':'')+'">'+x.n+' · '+x.cap+' طن · سرعة '+Math.round(x.vm*100)+'% · '+(o?((S.tk||0)===i?'مستخدمة':'استخدم'):x.p+' جنيه')+'</button>'});
    show(t+'<button class="g" id="bk">رجوع</button>');
