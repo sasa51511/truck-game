@@ -20,6 +20,8 @@ const CARGO=['خضار 🥬','أسمنت 🧱','طوب','أثاث 🛋','فاك�
 const TCOL=['#c0392b','#1f6fb5','#e8a600','#2e8b57','#6c3fb5','#e8e8e8'];
 const R=(a,b)=>Math.floor(a+Math.random()*(b-a));
 const PERM=0.005,FUELCOST=3;
+const TRUCKS=[{n:'Nordvik V320',p:0,cap:12,vm:.86,ac:.85,fc:.85},{n:'Scandor R450',p:6000,cap:18,vm:.94,ac:1,fc:1},{n:'Mercato A500',p:15000,cap:24,vm:1,ac:1.12,fc:1.1},{n:'Daffa XF 530',p:32000,cap:30,vm:1.06,ac:1.25,fc:1.2}];
+const TK=()=>TRUCKS[S.tk||0];
 let job=null,started=false,Z0=0,tleft=0,paused=true,noFuel=false;
 
 let Z=0,X=0,V=0,steer=0,yaw=0,shake=0,cool=0,view=0,last=performance.now(),acc=0,fpsT=0,fpsN=0,lowq=false,nmir=true;
@@ -439,15 +441,15 @@ function update(dt){
  const onAp=Math.abs(Z-stzOf(stK))<23;
  const sFuel=S.fuel>0?1:0;
  // speed
- if(k.gas&&S.fuel>0)V+=9*(1-V/42)*dt;else V-=1.3*dt;
+ if(k.gas&&S.fuel>0)V+=9*TK().ac*(1-(job?.3*job.tons/TK().cap:0))*(1-V/42)*dt;else V-=1.3*dt;
  if(k.brake)V-=17*dt;
  const off=Math.abs(X)>RW/2+.3&&!(onAp&&X>0);if(off){V-=10*dt;if(V>16)V-=(V-16)*dt*2}
- V=Math.max(0,Math.min(40*(1-(S.dmg||0)*.004),V));
+ V=Math.max(0,Math.min(40*TK().vm*(1-(S.dmg||0)*.004),V));
  const st=(k.wh!==undefined?k.wh:(k.r?1:0)-(k.l?1:0));steer+=(st-steer)*Math.min(1,dt*7);
  X+=steer*dt*(2.2+V*.2);X=Math.max(-RW/2-.9,Math.min(onAp?10.6:RW/2+4,X));if(fueling)V=0;
  yaw+=(-steer*.06-yaw)*Math.min(1,dt*5);
  Z+=V*dt;
- if(S.fuel>0)S.fuel=Math.max(0,S.fuel-V*dt*PERM);
+ if(S.fuel>0)S.fuel=Math.max(0,S.fuel-V*dt*PERM*TK().fc*(1+(job?job.tons/60:0)));
  // traffic
  cool=Math.max(0,cool-dt);
  for(const t of traffic){t.z+=t.v*dt;
@@ -524,8 +526,8 @@ function weatherUpdate(dt){
 const hav=(a,b)=>{const t=Math.PI/180,dl=(b.la-a.la)*t,dn=(b.lo-a.lo)*t,x=Math.sin(dl/2)**2+Math.cos(a.la*t)*Math.cos(b.la*t)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(x))};
 function offers(){const idx=[];for(let i=0;i<CITY.length;i++)if(i!==S.city)idx.push(i);
  for(let i=idx.length-1;i>0;i--){const j=R(0,i+1);[idx[i],idx[j]]=[idx[j],idx[i]]}
- const o=[];for(let q=0;q<3;q++){const ti=idx[q],f=CITY[S.city],t=CITY[ti];const km=hav(f,t);const d=Math.max(1200,Math.min(6500,Math.round(km*10/50)*50));
-  o.push({fi:S.city,ti,fth:f.th,tth:t.th,from:f.n,to:t.n,cargo:CARGO[R(0,10)],d,pay:Math.round(d/5/10)*10+R(0,5)*10,t:Math.round(d/19)+25})}
+ const o=[];for(let q=0;q<3;q++){const ti=idx[q],f=CITY[S.city],t=CITY[ti];const km=hav(f,t);const tn=R(4,TK().cap+1);const d=Math.max(1200,Math.min(6500,Math.round(km*10/50)*50));
+  o.push({fi:S.city,ti,fth:f.th,tth:t.th,from:f.n,to:t.n,cargo:CARGO[R(0,10)],d,tons:tn,pay:Math.round(d/5*(.45+tn/28)/10)*10+R(0,5)*10,t:Math.round(d/19)+25})}
  return o}
 function show(h){const m=$('m');m.innerHTML=strip(h);m.style.display='flex';paused=true}
 function hide(){$('m').style.display='none';paused=false;last=performance.now()}
@@ -541,11 +543,16 @@ function menu(msg){
  const of=offers();
  const cc=CITY[S.city];
  let h='<h2>🚛 '+cc.n+' — اختار شحنة</h2><p>'+(msg||'')+'</p><p>💰 '+S.money+' جنيه · ⛽ '+Math.round(S.fuel)+'% · 😴 '+Math.round(S.tired)+'%</p>';
- of.forEach((j,i)=>{h+='<button data-j="'+i+'" data-ti="'+j.ti+'">'+j.cargo+' إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
+ of.forEach((j,i)=>{h+='<button data-j="'+i+'" data-ti="'+j.ti+'">'+j.cargo+' '+j.tons+' طن إلى '+j.to+' · '+j.d+' م · '+j.pay+' جنيه · '+j.t+' ث</button>'});
  const need=Math.ceil((100-S.fuel)*FUELCOST);
- h+='<div class="row"><button class="g" data-f="1">'+ic('fuel',15)+' بنزين ('+need+')</button><button class="g" data-r="1">'+ic('coffee',15)+' قهوة (40)</button><button class="g" data-r="2">'+ic('bed',15)+' نوم (120)</button><button class="g" data-mp="1">'+ic('map',15)+' الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">'+ic('wrench',15)+' ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
+ h+='<div class="row"><button class="g" data-f="1">'+ic('fuel',15)+' بنزين ('+need+')</button><button class="g" data-r="1">'+ic('coffee',15)+' قهوة (40)</button><button class="g" data-r="2">'+ic('bed',15)+' نوم (120)</button><button class="g" data-sh="1">🚚 الشاحنات</button><button class="g" data-mp="1">'+ic('map',15)+' الخريطة</button>'+((S.dmg||0)>1?'<button class="g" data-w="1">'+ic('wrench',15)+' ورشة ('+Math.ceil(S.dmg*5)+')</button>':'')+'</div>';
  show(h);
  $('m').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(b.dataset.sh){const own=S.own||[0];let t='<h2>🚚 معرض الشاحنات</h2><p>شاحنتك: '+TK().n+' · '+TK().cap+' طن</p><p>💰 '+S.money+' جنيه</p>';
+   TRUCKS.forEach((x,i)=>{const o=own.includes(i);t+='<button data-bt="'+i+'" class="'+((S.tk||0)===i?'g':'')+'">'+x.n+' · '+x.cap+' طن · سرعة '+Math.round(x.vm*100)+'% · '+(o?((S.tk||0)===i?'مستخدمة':'استخدم'):x.p+' جنيه')+'</button>'});
+   show(t+'<button class="g" id="bk">رجوع</button>');
+   $('m').querySelectorAll('button[data-bt]').forEach(c=>c.onclick=()=>{const i=+c.dataset.bt;S.own=S.own||[0];if(!S.own.includes(i)){if(S.money<TRUCKS[i].p){menu('فلوسك مش كفاية لـ '+TRUCKS[i].n);return}S.money-=TRUCKS[i].p;S.own.push(i)}S.tk=i;save();menu('بقت شاحنتك: '+TRUCKS[i].n+' 🚛')});
+   $('bk').onclick=()=>menu();return}
   if(b.dataset.mp){show('<h2>🗺 الخريطة</h2>'+mapView()+'<button class="g" id="bk">رجوع</button>');$('bk').onclick=()=>menu();return}
   if(b.dataset.w){const c=Math.ceil(S.dmg*5);if(S.money<c){menu('فلوسك مش كفاية للورشة');return}S.money-=c;S.dmg=0;save();menu('الشاحنة زي الجديدة 🔧');return}
   if(b.dataset.f){const c=Math.min(S.money,need);S.fuel=Math.min(100,S.fuel+c/FUELCOST);S.money-=c;save();menu(c<need?'فلوسك مش كفاية لتعبئة كاملة':'تم التعبئة ✅');return}
@@ -637,7 +644,7 @@ function hud(dt){
  hudT+=dt;if(hudT<.07)return;hudT=0;
  dashDraw();
  let t='<div class="cash">'+ic('coin',18)+'<b>'+Math.round(S.money).toLocaleString('en')+'</b><i>ج</i></div>';
- if(job){const jd=Z-Z0;t+='<div>'+ic('box',15)+strip(job.cargo)+' &larr; '+job.to+'</div><div>'+ic('pin',15)+Math.max(0,Math.round(job.d-jd))+' م &nbsp; '+ic('clock',15)+Math.max(0,Math.round(tleft))+' ث</div>'}
+ if(job){const jd=Z-Z0;t+='<div>'+ic('box',15)+strip(job.cargo)+' '+job.tons+'t'+' &larr; '+job.to+'</div><div>'+ic('pin',15)+Math.max(0,Math.round(job.d-jd))+' م &nbsp; '+ic('clock',15)+Math.max(0,Math.round(tleft))+' ث</div>'}
  const sd=stzOf(stK)-Z;if(sd>-30&&sd<1500)t+='<div class="st">'+ic('fuel',15)+'محطة بعد '+Math.max(0,Math.round(sd))+' م</div>';
  $('h').innerHTML=t;
 }
